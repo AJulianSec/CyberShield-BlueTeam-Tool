@@ -48,7 +48,7 @@ The GUI is built with **ttkbootstrap** for a modern, resizable interface with vi
 
 ---
 
-## 🧰 Installation & Execution
+##  Installation & Execution
 
 ### 1️ Clone the Repository
 ```bash
