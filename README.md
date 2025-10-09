@@ -50,7 +50,12 @@ The GUI is built with **ttkbootstrap** for a modern, resizable interface with vi
 
 ## Installation & Execution
 
-### 1️⃣ Clone the Repository
+### 1️ Clone the Repository
 ```bash
 git clone https://github.com/your-username/CyberShield-Encryptor.git
 cd CyberShield-Encryptor
+
+
+###4️⃣ Run the Application
+python main.py
+
