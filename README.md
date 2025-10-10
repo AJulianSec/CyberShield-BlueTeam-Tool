@@ -1,4 +1,5 @@
-![CyberShield Encryptor](cybershieldencryptor.png)
+![CyberShield Encryptor](cybershieldencryptor_BANNER.jpg)
+
 
 # CyberShield Encryptor 
 ⚠️ **Educational, Ethical, and Professional Use Only**  
