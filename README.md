@@ -1,5 +1,6 @@
-# CyberShield Encryptor 
+![CyberShield Encryptor](cybershieldencryptor.png)
 
+# CyberShield Encryptor 
 ⚠️ **Educational, Ethical, and Professional Use Only**  
 CyberShield Encryptor is designed for learning, ethical cybersecurity research, and authorized defensive auditing. **Do NOT use this software for illegal or harmful activities.**
 
