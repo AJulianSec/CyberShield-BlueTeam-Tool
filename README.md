@@ -78,6 +78,30 @@ python cybershield_encryptor.py
 python -m unittest test_cybershield_encryptor.py
 ```
 
+## Source Integrity (SHA-256)
+
+The following SHA-256 hashes allow users to verify that the Python source files have not been modified after publication.
+
+| File | SHA-256 |
+|---|---|
+| `cybershield_cli.py` | `FF1A13004FA0F723ACEF5C9FD463F5B8D2E3B71DD95DEE62E662AA11C544203B` |
+| `cybershield_core.py` | `874246F06EAF50034C2594B9CF1DAFA50C39F1E3969818F0CCBCF75BEBDE906A` |
+| `cybershield_encryptor.py` | `B423FBFCE7CC3654932109E8075EE900457DFB2B334525F1095B45133B7B9D39` |
+| `cybershield_i18n.py` | `7CEC24E4FEC03E0F4AC02ED4F87ACF8E2EC68E14967E6E572B333AB7167C7E92` |
+| `test_cybershield_encryptor.py` | `8F9401C075F15366303315BA8F251694B5BE4E986B669DF5929DF2E2AE463FB6` |
+
+Verify a file on Windows PowerShell:
+
+```powershell
+Get-FileHash .\cybershield_core.py -Algorithm SHA256
+```
+
+Verify all Python files:
+
+```powershell
+Get-ChildItem -Filter *.py | Get-FileHash -Algorithm SHA256
+```
+
 ## Language Selection
 
 English is the default application and CLI language. Spanish is available in the graphical interface through the **Language** selector and in the CLI with `--language es`.
