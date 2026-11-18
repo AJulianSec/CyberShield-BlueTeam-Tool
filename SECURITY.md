@@ -2,20 +2,21 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Version | Supported |
+| ------- | --------- |
+| 1.1.x | :white_check_mark: |
+| < 1.1 | :x: |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Do not publicly disclose vulnerabilities before a fix is available.
+Report them privately through GitHub's private vulnerability reporting feature for this repository.
+Include the affected version, reproduction steps, impact and, when useful, suggested remediation.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+## Security Considerations
+
+- AES-GCM provides confidentiality and authentication.
+- PBKDF2-HMAC-SHA256 uses a per-envelope random salt and 600,000 iterations.
+- Ciphertext tampering or incorrect passwords are rejected.
+- Caesar and XOR are educational transformations and must not be used to protect sensitive data.
+- Password strength estimates are informational and do not guarantee resistance to real attacks.

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cybershield-encryptor"
+version = "1.1.0"
+description = "Educational password analysis and text encryption GUI"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "ttkbootstrap>=1.10,<2",
+  "cryptography>=43,<47",
+]
+
+[project.gui-scripts]
+cybershield = "cybershield_encryptor:main"
+
+[project.scripts]
+cybershield-cli = "cybershield_cli:main"
+
+[tool.setuptools]
+py-modules = [
+  "cybershield_core",
+  "cybershield_cli",
+  "cybershield_encryptor",
+  "cybershield_i18n",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+python_files = ["test_*.py"]
