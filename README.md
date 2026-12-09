@@ -1,15 +1,16 @@
 ![CyberShield Encryptor](cybershieldencryptor_BANNER.jpg)
 
 
-# CyberShield Encryptor 
-⚠️ **Educational, Ethical, and Professional Use Only**  
+# CyberShield Encryptor
+
+**Educational, ethical and authorized use only.**  
 CyberShield Encryptor is designed for learning, ethical cybersecurity research, and authorized defensive auditing. **Do NOT use this software for illegal or harmful activities.**
 
 ---
 
 ## Overview
 
-CyberShield Encryptor is a **Python GUI application** for blue teams, cybersecurity students, and ethical hackers. It helps users:
+CyberShield Encryptor is a Python tool with a **graphical interface and a command-line interface** that share the same core. It is built for cybersecurity students and defensive practice. It lets you:
 
 - Evaluate **password strength** with interactive feedback.
 - Generate **security suggestions** for stronger passwords.
@@ -20,7 +21,7 @@ CyberShield Encryptor is a **Python GUI application** for blue teams, cybersecur
 - Encrypt and decrypt text using:
   - **Caesar Cipher**
   - **XOR Cipher**
-  - **AES-128 / AES-256** (if `cryptography` library is installed)
+  - **AES-128 / AES-256 in GCM mode**, with PBKDF2-HMAC-SHA256 key derivation
 
 The GUI is built with **ttkbootstrap** for a modern, resizable interface with visual feedback (progress bars and color codes).
 
@@ -35,23 +36,22 @@ The GUI is built with **ttkbootstrap** for a modern, resizable interface with vi
   - Estimates brute-force attack time for multiple attacker profiles.
 
 - **Text Encryption & Decryption**
-  - Supports Caesar, XOR, AES-128, and AES-256 (if available).
+  - AES-128 and AES-256 (GCM). Caesar and XOR are included as teaching examples only.
   - Simple interface to encrypt or decrypt text with a key or parameter.
   - Educational tool for understanding encryption basics.
   - Encrypt or decrypt complete files with AES-GCM.
 
-- **User-Friendly GUI**
-  - Modern, resizable design with ttkbootstrap (`superhero` theme).
-  - Clear labeling and guided workflows.
-  - Progress bars and visual cues for feedback.
+- **GUI and CLI**
+  - ttkbootstrap interface in English and Spanish.
+  - `cybershield-cli` for scripted use: `password`, `text` and `file` commands.
+  - Existing files are never overwritten unless `--force` is passed.
 
-- **Security Best Practices**
-  - Encourages strong password policies.
-  - Designed for learning and defensive use.
+- **Tests**
+  - Unit tests run on Windows with GitHub Actions on every push.
 
 ---
 
-##  Installation & Execution
+## Installation
 
 ### 1. Clone the Repository
 ```bash
@@ -140,8 +140,3 @@ requirements.txt
 - GCM authentication rejects wrong keys and modified ciphertext.
 - Caesar and XOR are educational transformations, not secure encryption.
 - Brute-force estimates are approximations and do not model real attack constraints.
-
-
-
-
-
