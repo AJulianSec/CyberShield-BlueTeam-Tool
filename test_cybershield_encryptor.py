@@ -18,7 +18,13 @@ from cybershield_core import (
     complexity_score,
     estimate_bruteforce,
     human_time,
+    pwned_count,
 )
+import base64
+import hashlib
+import io
+import os
+import urllib.error
 
 
 class CyberShieldTests(unittest.TestCase):
@@ -139,6 +145,55 @@ class CyberShieldTests(unittest.TestCase):
         self.assertEqual(translate("password_checker"), "Analizador de contraseñas")
         set_language("en")
 
+
+    def test_header_is_authenticated(self):
+        # v2 binds magic, key size, salt and nonce to the GCM tag (AAD).
+        envelope = bytearray(base64.b64decode(cybershield.aes_encrypt_text("secret", "pw-123")))
+        self.assertTrue(envelope.startswith(b"CS2"))
+        envelope[3] ^= 1  # switch AES-256 to AES-128 in the header
+        with self.assertRaises(ValueError):
+            cybershield.aes_decrypt_text(base64.b64encode(bytes(envelope)).decode(), "pw-123")
+
+    def test_legacy_v1_envelopes_still_decrypt(self):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        import cybershield_core as core
+        salt, nonce = os.urandom(16), os.urandom(12)
+        key = core.derive_key("pw-123", salt, 32)
+        text_v1 = b"CS1" + b"\x01" + salt + nonce + AESGCM(key).encrypt(nonce, b"old text", None)
+        self.assertEqual(core.aes_decrypt_text(base64.b64encode(text_v1).decode(), "pw-123"), "old text")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "old.csf"
+            source.write_bytes(b"CSF1" + b"\x01" + salt + nonce + AESGCM(key).encrypt(nonce, b"old file", b"CSF1"))
+            target = Path(directory) / "old.txt"
+            aes_decrypt_file(source, target, "pw-123")
+            self.assertEqual(target.read_bytes(), b"old file")
+
+    def test_pwned_check_sends_only_hash_prefix(self):
+        digest = hashlib.sha1(b"Verano2024").hexdigest().upper()
+        seen = {}
+
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                return False
+
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["padding"] = request.get_header("Add-padding")
+            return Response(f"0000000000000000000000000000000000A:0\r\n{digest[5:]}:1234\r\n".encode())
+
+        self.assertEqual(pwned_count("Verano2024", opener=fake_open), 1234)
+        self.assertTrue(seen["url"].endswith("/range/" + digest[:5]))
+        self.assertNotIn("Verano2024", seen["url"])
+        self.assertEqual(seen["padding"], "true")
+        self.assertEqual(pwned_count("tR7#kq!2vLp9xZ", opener=fake_open), 0)
+
+    def test_pwned_check_reports_network_errors(self):
+        def offline(request, timeout):
+            raise urllib.error.URLError("offline")
+        with self.assertRaises(ConnectionError):
+            pwned_count("anything", opener=offline)
 
 if __name__ == "__main__":
     unittest.main()

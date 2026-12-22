@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import math
 import os
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -18,8 +21,12 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 
 PBKDF2_ITERATIONS = 600_000
-TEXT_MAGIC = b"CS1"
-FILE_MAGIC = b"CSF1"
+# v1 authenticated only part of the header; v2 authenticates the whole header
+# (magic, key size, salt, nonce) as GCM associated data. v1 is still readable.
+TEXT_MAGIC_V1 = b"CS1"
+FILE_MAGIC_V1 = b"CSF1"
+TEXT_MAGIC = b"CS2"
+FILE_MAGIC = b"CSF2"
 SALT_SIZE = 16
 NONCE_SIZE = 12
 MAX_FILE_SIZE = 512 * 1024 * 1024
@@ -179,15 +186,43 @@ def derive_key(password: str, salt: bytes, key_size: int) -> bytes:
     return kdf.derive(password.encode("utf-8"))
 
 
-def aes_encrypt_text(text: str, password: str, key_size: int = 32) -> str:
+def _seal(magic: bytes, data: bytes, password: str, key_size: int) -> bytes:
+    """Encrypt with AES-GCM; every header byte is bound to the tag through the AAD."""
     if not password:
         raise ValueError("A password is required.")
     salt = os.urandom(SALT_SIZE)
     nonce = os.urandom(NONCE_SIZE)
-    key = derive_key(password, salt, key_size)
-    ciphertext = AESGCM(key).encrypt(nonce, text.encode("utf-8"), None)
-    envelope = TEXT_MAGIC + bytes((1 if key_size == 32 else 0,)) + salt + nonce + ciphertext
-    return base64.b64encode(envelope).decode("ascii")
+    header = magic + bytes((1 if key_size == 32 else 0,)) + salt + nonce
+    return header + AESGCM(derive_key(password, salt, key_size)).encrypt(nonce, data, header)
+
+
+def _open(envelope: bytes, password: str, magic_v2: bytes, magic_v1: bytes, legacy_aad: Optional[bytes]) -> bytes:
+    """Decrypt a v2 envelope, or a v1 one for files made by older versions."""
+    if not password:
+        raise ValueError("A password is required.")
+    for magic, version in ((magic_v2, 2), (magic_v1, 1)):
+        if envelope.startswith(magic):
+            break
+    else:
+        raise ValueError("Invalid CyberShield envelope.")
+    header_size = len(magic) + 1 + SALT_SIZE + NONCE_SIZE
+    if len(envelope) < header_size + 16:
+        raise ValueError("Invalid CyberShield envelope.")
+    flag = envelope[len(magic)]
+    if version == 2 and flag not in (0, 1):
+        raise ValueError("Invalid CyberShield envelope.")
+    key_size = 32 if flag == 1 else 16
+    salt = envelope[len(magic) + 1:len(magic) + 1 + SALT_SIZE]
+    nonce = envelope[header_size - NONCE_SIZE:header_size]
+    aad = envelope[:header_size] if version == 2 else legacy_aad
+    try:
+        return AESGCM(derive_key(password, salt, key_size)).decrypt(nonce, envelope[header_size:], aad)
+    except InvalidTag as exc:
+        raise ValueError("Decryption failed: wrong password or corrupt data.") from exc
+
+
+def aes_encrypt_text(text: str, password: str, key_size: int = 32) -> str:
+    return base64.b64encode(_seal(TEXT_MAGIC, text.encode("utf-8"), password, key_size)).decode("ascii")
 
 
 def aes_decrypt_text(envelope_b64: str, password: str) -> str:
@@ -195,21 +230,17 @@ def aes_decrypt_text(envelope_b64: str, password: str) -> str:
         raise ValueError("A password is required.")
     try:
         envelope = base64.b64decode(envelope_b64, validate=True)
-        minimum_size = len(TEXT_MAGIC) + 1 + SALT_SIZE + NONCE_SIZE + 16
-        if len(envelope) < minimum_size or not envelope.startswith(TEXT_MAGIC):
-            raise ValueError("Invalid encrypted text envelope.")
-        key_size = 32 if envelope[len(TEXT_MAGIC)] == 1 else 16
-        offset = len(TEXT_MAGIC) + 1
-        salt = envelope[offset:offset + SALT_SIZE]
-        nonce = envelope[offset + SALT_SIZE:offset + SALT_SIZE + NONCE_SIZE]
-        ciphertext = envelope[offset + SALT_SIZE + NONCE_SIZE:]
-        key = derive_key(password, salt, key_size)
-        plaintext = AESGCM(key).decrypt(nonce, ciphertext, None)
-        return plaintext.decode("utf-8")
-    except (InvalidTag, UnicodeDecodeError, ValueError) as exc:
-        raise ValueError("Decryption failed: wrong password or corrupt data.") from exc
     except Exception as exc:
         raise ValueError("Invalid encrypted text envelope.") from exc
+    try:
+        plaintext = _open(envelope, password, TEXT_MAGIC, TEXT_MAGIC_V1, None)
+        return plaintext.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Decryption failed: wrong password or corrupt data.") from exc
+    except ValueError as exc:
+        if "Invalid CyberShield" in str(exc):
+            raise ValueError("Invalid encrypted text envelope.") from exc
+        raise
 
 
 def aes_encrypt_file(
@@ -234,11 +265,7 @@ def aes_encrypt_file(
         raise ValueError("File exceeds the 512 MiB safe limit.")
     data = source.read_bytes()
 
-    salt = os.urandom(SALT_SIZE)
-    nonce = os.urandom(NONCE_SIZE)
-    key = derive_key(password, salt, key_size)
-    ciphertext = AESGCM(key).encrypt(nonce, data, FILE_MAGIC)
-    envelope = FILE_MAGIC + bytes((1 if key_size == 32 else 0,)) + salt + nonce + ciphertext
+    envelope = _seal(FILE_MAGIC, data, password, key_size)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
     temporary.write_bytes(envelope)
@@ -264,22 +291,47 @@ def aes_decrypt_file(
     if source.stat().st_size > MAX_FILE_SIZE + SALT_SIZE + NONCE_SIZE + 16:
         raise ValueError("Encrypted file exceeds the 512 MiB safe limit.")
     envelope = source.read_bytes()
-    minimum_size = len(FILE_MAGIC) + 1 + SALT_SIZE + NONCE_SIZE + 16
-    if len(envelope) < minimum_size or not envelope.startswith(FILE_MAGIC):
-        raise ValueError("Invalid CyberShield file envelope.")
-    key_size = 32 if envelope[len(FILE_MAGIC)] == 1 else 16
-    offset = len(FILE_MAGIC) + 1
-    salt = envelope[offset:offset + SALT_SIZE]
-    nonce = envelope[offset + SALT_SIZE:offset + SALT_SIZE + NONCE_SIZE]
-    ciphertext = envelope[offset + SALT_SIZE + NONCE_SIZE:]
-
     try:
-        key = derive_key(password, salt, key_size)
-        plaintext = AESGCM(key).decrypt(nonce, ciphertext, FILE_MAGIC)
-    except InvalidTag as exc:
-        raise ValueError("Decryption failed: wrong password or corrupt data.") from exc
+        plaintext = _open(envelope, password, FILE_MAGIC, FILE_MAGIC_V1, FILE_MAGIC_V1)
+    except ValueError as exc:
+        if "Invalid CyberShield" in str(exc):
+            raise ValueError("Invalid CyberShield file envelope.") from exc
+        raise
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
     temporary.write_bytes(plaintext)
     os.replace(temporary, destination)
+
+
+# ---------- Leaked-password check (Have I Been Pwned, k-anonymity) ----------
+
+PWNED_RANGE_URL = "https://api.pwnedpasswords.com/range/"
+
+
+def pwned_count(password: str, timeout: float = 5.0, opener=urllib.request.urlopen) -> int:
+    """How many times this password appears in known breaches (0 = not found).
+
+    Only the first 5 hex characters of its SHA-1 hash leave the machine
+    (k-anonymity): the service returns every hash suffix sharing that prefix,
+    and the match is done locally. "Add-Padding" hides the real answer size.
+    Raises ConnectionError when the service cannot be reached.
+    """
+    if not password:
+        return 0
+    digest = hashlib.sha1(password.encode("utf-8")).hexdigest().upper()
+    prefix, suffix = digest[:5], digest[5:]
+    request = urllib.request.Request(
+        PWNED_RANGE_URL + prefix,
+        headers={"Add-Padding": "true", "User-Agent": "CyberShield-password-checker"},
+    )
+    try:
+        with opener(request, timeout=timeout) as response:
+            body = response.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        raise ConnectionError("Could not reach the breach database.") from exc
+    for line in body.splitlines():
+        candidate, _, count = line.strip().partition(":")
+        if candidate == suffix:
+            return int(count) if count.isdigit() else 0
+    return 0

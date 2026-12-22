@@ -81,6 +81,12 @@ TRANSLATIONS = {
         "tip_keyboard": "Avoid keyboard patterns such as qwerty or asdf.",
         "tip_passphrase": "Try four or more random unrelated words, or a password manager.",
         "tip_strong": "Strong password. Use it only for this account and keep it in a password manager.",
+        "check_leaks": "Check online whether it has been leaked",
+        "leaks_privacy": "Only the first 5 characters of its SHA-1 hash are sent (Have I Been Pwned, k-anonymity). The password never leaves this computer.",
+        "leaks_checking": "Checking known breaches...",
+        "leaks_found": "Leaked {count} times in known breaches: do not use it.",
+        "leaks_none": "Not found in known breaches. That does not make it strong.",
+        "leaks_error": "Could not reach the breach database. Check your connection.",
     },
     "es": {
         "ethical_title": "Acuerdo de uso ético",
@@ -150,6 +156,12 @@ TRANSLATIONS = {
         "tip_keyboard": "Evita patrones de teclado como qwerty o asdf.",
         "tip_passphrase": "Prueba con cuatro o más palabras al azar sin relación, o usa un gestor de contraseñas.",
         "tip_strong": "Contraseña fuerte. Úsala solo para esta cuenta y guárdala en un gestor de contraseñas.",
+        "check_leaks": "Comprobar en línea si se ha filtrado",
+        "leaks_privacy": "Solo se envían los 5 primeros caracteres de su hash SHA-1 (Have I Been Pwned, k-anonymity). La contraseña no sale de este equipo.",
+        "leaks_checking": "Buscando en filtraciones conocidas...",
+        "leaks_found": "Aparece {count} veces en filtraciones conocidas: no la uses.",
+        "leaks_none": "No aparece en filtraciones conocidas. Eso no la hace fuerte.",
+        "leaks_error": "No se pudo conectar con la base de filtraciones. Revisa la conexión.",
     },
 }
 

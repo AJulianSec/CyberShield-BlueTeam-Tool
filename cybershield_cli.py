@@ -15,6 +15,7 @@ from cybershield_core import (
     STRENGTH_KEYS,
     analyze_password,
     human_time,
+    pwned_count,
 )
 from cybershield_i18n import set_language, translate
 
@@ -39,9 +40,25 @@ def build_parser() -> argparse.ArgumentParser:
     file_parser.add_argument("--aes128", action="store_true")
     file_parser.add_argument("--force", action="store_true", help="Overwrite the destination")
 
-    subparsers.add_parser("password", help="Analyze a password")
+    password_parser = subparsers.add_parser("password", help="Analyze a password")
+    password_parser.add_argument(
+        "--check-leaks",
+        action="store_true",
+        help="also check Have I Been Pwned (only 5 characters of the SHA-1 hash are sent)",
+    )
     subparsers.add_parser("gui", help="Launch the graphical interface")
     return parser
+
+
+def _read_password(language: str, from_stdin: bool) -> str:
+    """Prompt without echo, or take the first line of piped input (scripts, CI).
+
+    getpass reads the Windows console directly, so it waits forever when the
+    password is piped in; that is why piped input is read from stdin instead.
+    """
+    if from_stdin:
+        return sys.stdin.readline().rstrip("\r\n")
+    return getpass.getpass("Contraseña: " if language == "es" else "Password: ")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -53,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "password":
-        password = getpass.getpass("Contraseña: " if args.language == "es" else "Password: ")
+        password = _read_password(args.language, from_stdin=not sys.stdin.isatty())
         report = analyze_password(password)
         print(f"{translate('strength')}: {translate(STRENGTH_KEYS[report.score])} ({report.score}/4)")
         for label in report.realistic:
@@ -62,9 +79,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"   {translate('bruteforce_time')}: {human_time(report.bruteforce[label], args.language)}")
         for tip in report.tips:
             print(f"- {translate(tip)}")
+        if args.check_leaks:
+            try:
+                count = pwned_count(password)
+            except ConnectionError:
+                print(translate("leaks_error"))
+                return 2
+            print(translate("leaks_found").format(count=f"{count:,}".replace(",", "." if args.language == "es" else ",")) if count else translate("leaks_none"))
+            return 1 if count else 0
         return 0
 
-    password = getpass.getpass("Contraseña: " if args.language == "es" else "Password: ")
+    # With piped input the password is the first line, unless the text itself comes from stdin.
+    text_from_stdin = args.command == "text" and args.value is None
+    password = _read_password(args.language, from_stdin=not sys.stdin.isatty() and not text_from_stdin)
     key_size = 16 if getattr(args, "aes128", False) else 32
 
     try:

@@ -19,6 +19,7 @@ from tkinter import scrolledtext, StringVar, BooleanVar, filedialog
 import base64
 import math
 import os
+import threading
 from pathlib import Path
 
 from cybershield_i18n import (
@@ -37,6 +38,7 @@ from cybershield_core import (
     aes_encrypt_text,
     analyze_password,
     human_time,
+    pwned_count,
 )
 
 # ---------- Initial Ethical Warning ----------
@@ -286,7 +288,38 @@ class CyberShieldApp(tb.Window):
                 lines.append(f'   {translate("bruteforce_time")}: {human_time(report.bruteforce[label], get_language())}')
             lbl_estimate.config(text=translate("estimated_time") + ':\n' + '\n'.join(lines))
 
+        leak_frame = tb.Frame(card)
+        leak_frame.pack(anchor='w', fill='x', pady=(8, 2))
+        lbl_leaks = tb.Label(card, text=translate("leaks_privacy"), wraplength=850, justify='left', bootstyle='secondary')
+
+        def check_leaks():
+            pw = pw_var.get()
+            if not pw:
+                return
+            btn_leaks.config(state='disabled')
+            lbl_leaks.config(text=translate("leaks_checking"), bootstyle='secondary')
+
+            def worker():
+                # Network call off the UI thread so the window never freezes.
+                try:
+                    count = pwned_count(pw)
+                    text = translate("leaks_found").format(count=f"{count:,}".replace(",", "." if get_language() == "es" else ",")) if count else translate("leaks_none")
+                    style = 'danger' if count else 'success'
+                except ConnectionError:
+                    text, style = translate("leaks_error"), 'warning'
+                dlg.after(0, lambda: (lbl_leaks.config(text=text, bootstyle=style), btn_leaks.config(state='normal')))
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        btn_leaks = tb.Button(leak_frame, text=translate("check_leaks"), bootstyle='info-outline', command=check_leaks)
+        btn_leaks.pack(side='left')
+        lbl_leaks.pack(anchor='w', pady=(2, 4))
+
+        def reset_leaks(*_):
+            lbl_leaks.config(text=translate("leaks_privacy"), bootstyle='secondary')
+
         pw_var.trace_add('write', update_pw)
+        pw_var.trace_add('write', reset_leaks)
         profile_var.trace_add('write', update_pw)
         show_all_var.trace_add('write', update_pw)
         update_pw()

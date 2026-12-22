@@ -1,0 +1,38 @@
+name: Release
+
+# Publishing a tag such as v1.3.0 builds both Windows executables, writes
+# SHA256SUMS.txt and attaches everything to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # needed only to create the release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt "pyinstaller>=6,<7"
+      - name: Run tests
+        run: python -m unittest discover -p "test_*.py"
+      - name: Build executables
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name CyberShield --collect-data zxcvbn --collect-data ttkbootstrap cybershield_encryptor.py
+          pyinstaller --noconfirm --onefile --name cybershield-cli --collect-data zxcvbn cybershield_cli.py
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Set-Location dist
+          Get-ChildItem *.exe | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" dist/CyberShield.exe dist/cybershield-cli.exe dist/SHA256SUMS.txt --title "CyberShield ${{ github.ref_name }}" --generate-notes
