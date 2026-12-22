@@ -12,11 +12,11 @@ from cybershield_core import (
     aes_decrypt_text,
     aes_encrypt_file,
     aes_encrypt_text,
-    complexity_score,
-    estimate_bruteforce,
+    STRENGTH_KEYS,
+    analyze_password,
     human_time,
 )
-from cybershield_i18n import set_language
+from cybershield_i18n import set_language, translate
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,9 +54,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "password":
         password = getpass.getpass("Contraseña: " if args.language == "es" else "Password: ")
-        print(("Puntuación de fortaleza: " if args.language == "es" else "Strength score: ") + str(complexity_score(password)))
-        for label, seconds in estimate_bruteforce(password).items():
-            print(f"{label}: {human_time(seconds)}")
+        report = analyze_password(password)
+        print(f"{translate('strength')}: {translate(STRENGTH_KEYS[report.score])} ({report.score}/4)")
+        for label in report.realistic:
+            print(f"{label}")
+            print(f"   {translate('realistic_time')}: {human_time(report.realistic[label], args.language)}")
+            print(f"   {translate('bruteforce_time')}: {human_time(report.bruteforce[label], args.language)}")
+        for tip in report.tips:
+            print(f"- {translate(tip)}")
         return 0
 
     password = getpass.getpass("Contraseña: " if args.language == "es" else "Password: ")

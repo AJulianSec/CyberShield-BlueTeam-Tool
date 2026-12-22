@@ -29,16 +29,14 @@ from cybershield_i18n import (
 )
 
 from cybershield_core import (
+    ATTACKER_PROFILES,
+    STRENGTH_KEYS,
     aes_decrypt_file,
     aes_decrypt_text,
     aes_encrypt_file,
     aes_encrypt_text,
-    complexity_score,
-    estimate_bruteforce,
-    has_lower,
-    has_upper,
-    has_symbol,
-    password_suggestions,
+    analyze_password,
+    human_time,
 )
 
 # ---------- Initial Ethical Warning ----------
@@ -116,102 +114,6 @@ def ethical_warning():
 
     window.mainloop()
     return accepted["ok"]
-
-
-# ---------- Utilities ----------
-def has_lower(s): return any(c.islower() for c in s)
-def has_upper(s): return any(c.isupper() for c in s)
-def has_symbol(s): return any(not c.isalnum() for c in s)
-
-def complexity_score_simple(pw: str) -> int:
-    score, ln = 0, len(pw)
-    lowers, uppers, symbols, digits = has_lower(pw), has_upper(pw), has_symbol(pw), any(c.isdigit() for c in pw)
-    variety = sum([lowers, uppers, symbols, digits])
-    score += min(20, ln * 5)
-    score += variety * 20
-    return max(0, min(100, score))
-
-def generate_suggestions(pw: str) -> list[str]:
-    s = []
-    if get_language() == "es":
-        if len(pw) < 12: s.append("Aumenta la longitud (mínimo 12 caracteres).")
-        if not has_lower(pw): s.append("Añade letras minúsculas.")
-        if not has_upper(pw): s.append("Añade letras mayúsculas.")
-        if not any(c.isdigit() for c in pw): s.append("Añade números.")
-        if not has_symbol(pw): s.append("Añade símbolos especiales (!,@,#, etc.).")
-        if not s: s.append("Contraseña fuerte. Considera usar un gestor de contraseñas.")
-    else:
-        if len(pw) < 12: s.append("Increase length (minimum 12 characters).")
-        if not has_lower(pw): s.append("Add lowercase letters.")
-        if not has_upper(pw): s.append("Add uppercase letters.")
-        if not any(c.isdigit() for c in pw): s.append("Add numbers.")
-        if not has_symbol(pw): s.append("Add special symbols (!,@,#, etc.).")
-        if not s: s.append("Strong password — good job. Consider using a password manager.")
-    return s
-
-
-# ---------- Brute Force Estimator ----------
-def estimate_bruteforce_time(pw: str, return_seconds_for=None):
-    charset_size = 0
-    if has_lower(pw): charset_size += 26
-    if has_upper(pw): charset_size += 26
-    if any(c.isdigit() for c in pw): charset_size += 10
-    if has_symbol(pw): charset_size += 32
-    if charset_size == 0: charset_size = 1
-
-    length = max(1, len(pw))
-    # Use a logarithmic estimate because 94**10000 is an enormous integer
-    # and converting it to float can overflow.
-    log2_combinations = length * math.log2(charset_size)
-    combinations_per_profile = {}
-    for label, rate in {
-        "Home PC (~1M/sec)": 1e6,
-        "High-end GPU (~1B/sec)": 1e9,
-        "Supercomputer (~1T/sec)": 1e12,
-    }.items():
-        log2_seconds = log2_combinations - math.log2(rate)
-        if log2_seconds > 1023:
-            combinations_per_profile[label] = float("inf")
-        else:
-            combinations_per_profile[label] = math.pow(2.0, log2_seconds)
-
-    profiles = {
-        "Home PC (~1M/sec)": 1e6,
-        "High-end GPU (~1B/sec)": 1e9,
-        "Supercomputer (~1T/sec)": 1e12
-    }
-
-    def human_time(seconds: float) -> str:
-        if math.isinf(seconds):
-            return "effectively beyond practical estimates"
-        if seconds < 1:
-            return f"{seconds*1000:.2f} ms"
-        if seconds < 60:
-            return f"{seconds:.2f} seconds"
-        minutes = seconds / 60
-        if minutes < 60:
-            return f"{minutes:.2f} minutes"
-        hours = minutes / 60
-        if hours < 24:
-            return f"{hours:.2f} hours"
-        days = hours / 24
-        if days < 365:
-            return f"{days:.2f} days"
-        years = days / 365
-        if years < 1000:
-            return f"{years:.2f} years"
-        millennia = years / 1000
-        return f"{millennia:.2f} millennia"
-
-    results = combinations_per_profile
-
-    if return_seconds_for:
-        return results.get(return_seconds_for, None)
-
-    lines = []
-    for label in profiles.keys():
-        lines.append(f"{label}: {human_time(results[label])}")
-    return "\n".join(lines)
 
 
 # ---------- Cryptography ----------
@@ -344,7 +246,7 @@ class CyberShieldApp(tb.Window):
 
         tb.Label(ctrl_frame, text=translate("attack_profile"), font=('Segoe UI', 10, 'bold')).pack(side='left')
         profile_var = StringVar(value='High-end GPU (~1B/sec)')
-        profiles_list = ['Home PC (~1M/sec)', 'High-end GPU (~1B/sec)', 'Supercomputer (~1T/sec)']
+        profiles_list = list(ATTACKER_PROFILES)
         tb.Combobox(ctrl_frame, textvariable=profile_var, values=profiles_list, state='readonly', width=35).pack(side='left', padx=8)
 
         show_all_var = BooleanVar(value=False)
@@ -361,83 +263,28 @@ class CyberShieldApp(tb.Window):
         lbl_estimate = tb.Label(card, text=translate("estimated_time") + ': —', font=('Segoe UI', 11), justify='left')
         lbl_estimate.pack(anchor='w', pady=(6, 2))
 
-        def approx_seconds_for_profile(pw_local, profile_label):
-            return estimate_bruteforce_time(pw_local, return_seconds_for=profile_label)
+        styles = ('danger', 'danger', 'warning', 'info', 'success')
 
         def update_pw(*_):
             pw = pw_var.get() or ""
-            score = complexity_score_simple(pw)
-            meter['value'] = score
-
-            style = 'danger' if score < 30 else 'warning' if score < 50 else 'info' if score < 80 else 'success'
-
-            if pw:
-                sel_profile = profile_var.get()
-                seconds_selected = approx_seconds_for_profile(pw, sel_profile)
-                if seconds_selected is None:
-                    final_style = style
-                else:
-                    if seconds_selected < 60:
-                        final_style = 'danger'
-                    elif seconds_selected < 3600:
-                        final_style = 'warning'
-                    elif seconds_selected < 86400*30:
-                        final_style = 'secondary'
-                    elif seconds_selected < 86400*365*10:
-                        final_style = 'info'
-                    else:
-                        final_style = 'success'
-            else:
-                final_style = style
-
-            meter.config(bootstyle=final_style)
-            lbl_strength.config(bootstyle=final_style)
-            strength_labels = (
-                ("Very Weak", "Weak", "Medium", "Strong", "Very Strong")
-                if get_language() == "en"
-                else ("Muy débil", "Débil", "Media", "Fuerte", "Muy fuerte")
-            )
-            lbl_strength.config(text=f'{translate("strength")}: {strength_labels[min(score//20,4)]}')
-
-            sugg = "\n- " + "\n- ".join(generate_suggestions(pw))
-            lbl_suggestions.config(text=translate("suggestions") + ':' + sugg)
+            report = analyze_password(pw)
+            style = styles[report.score] if pw else 'secondary'
+            meter['value'] = (report.score + 1) * 20 if pw else 0
+            meter.config(bootstyle=style)
+            lbl_strength.config(bootstyle=style,
+                                text=f'{translate("strength")}: ' + (translate(STRENGTH_KEYS[report.score]) if pw else '—'))
+            lbl_suggestions.config(text=translate("suggestions") + ':\n- ' + '\n- '.join(translate(t) for t in report.tips))
 
             if not pw:
                 lbl_estimate.config(text=translate("estimated_time") + ': —')
-            else:
-                all_text = estimate_bruteforce_time(pw)
-                if show_all_var.get():
-                    lbl_estimate.config(text=f'{translate("estimated_time")}:\n{all_text}')
-                else:
-                    sel = profile_var.get()
-                    secs = approx_seconds_for_profile(pw, sel)
-                    def human_time_single(s):
-                        if s is None:
-                            return "N/A"
-                        if math.isinf(s):
-                            return (
-                                "más allá de estimaciones prácticas"
-                                if get_language() == "es"
-                                else "effectively beyond practical estimates"
-                            )
-                        if s < 1:
-                            return f"{s*1000:.2f} ms"
-                        if s < 60:
-                            return f"{s:.2f} seconds"
-                        minutes = s / 60
-                        if minutes < 60:
-                            return f"{minutes:.2f} minutes"
-                        hours = minutes / 60
-                        if hours < 24:
-                            return f"{hours:.2f} hours"
-                        days = hours / 24
-                        if days < 365:
-                            return f"{days:.2f} days"
-                        years = days / 365
-                        if years < 1000:
-                            return f"{years:.2f} years"
-                        return f"{years/1000:.2f} millennia"
-                    lbl_estimate.config(text=f'{translate("estimated_time")} ({sel}): {human_time_single(secs)}')
+                return
+            labels = list(ATTACKER_PROFILES) if show_all_var.get() else [profile_var.get()]
+            lines = []
+            for label in labels:
+                lines.append(f'{label}')
+                lines.append(f'   {translate("realistic_time")}: {human_time(report.realistic[label], get_language())}')
+                lines.append(f'   {translate("bruteforce_time")}: {human_time(report.bruteforce[label], get_language())}')
+            lbl_estimate.config(text=translate("estimated_time") + ':\n' + '\n'.join(lines))
 
         pw_var.trace_add('write', update_pw)
         profile_var.trace_add('write', update_pw)

@@ -11,14 +11,53 @@ spec = importlib.util.spec_from_file_location(
 cybershield = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cybershield)
 
-from cybershield_core import aes_encrypt_file, aes_decrypt_file
+from cybershield_core import (
+    aes_decrypt_file,
+    aes_encrypt_file,
+    analyze_password,
+    complexity_score,
+    estimate_bruteforce,
+    human_time,
+)
 
 
 class CyberShieldTests(unittest.TestCase):
     def test_complexity_score_bounds(self):
-        self.assertEqual(cybershield.complexity_score_simple(""), 0)
-        self.assertGreater(cybershield.complexity_score_simple("Aa1!long-password"), 79)
-        self.assertLessEqual(cybershield.complexity_score_simple("Aa1!long-password"), 100)
+        self.assertEqual(complexity_score(""), 0)
+        self.assertEqual(complexity_score("tR7#kq!2vLp9xZ"), 100)
+        self.assertLessEqual(complexity_score("Aa1!long-password"), 100)
+
+    def test_dictionary_word_plus_year_is_not_strong(self):
+        # Regression: brute force alone rated this "very strong, 26 years".
+        report = analyze_password("Verano2024")
+        self.assertLessEqual(report.score, 1)
+        self.assertIn("tip_year", report.tips)
+        gpu = "High-end GPU (~1B/sec)"
+        self.assertLess(report.realistic[gpu], 1)
+        self.assertGreater(report.bruteforce[gpu], 86400 * 365)
+
+    def test_leaked_and_leet_passwords_are_very_weak(self):
+        for password in ("P@ssw0rd", "qwerty123", "hola1234"):
+            with self.subTest(password=password):
+                self.assertLessEqual(analyze_password(password).score, 1)
+        self.assertIn("tip_leet", analyze_password("P@ssw0rd").tips)
+
+    def test_random_password_is_strong_and_only_gets_praise(self):
+        report = analyze_password("tR7#kq!2vLp9xZ")
+        self.assertEqual(report.score, 4)
+        self.assertEqual(report.tips, ("tip_strong",))
+
+    def test_realistic_time_never_exceeds_brute_force(self):
+        for password in ("Verano2024", "tR7#kq!2vLp9xZ", "a", "Aa1!" * 40):
+            report = analyze_password(password)
+            for label, seconds in report.realistic.items():
+                self.assertLessEqual(seconds, report.bruteforce[label])
+
+    def test_human_time_is_readable_and_localised(self):
+        self.assertEqual(human_time(float("inf"), "es"), "más de un millón de años")
+        self.assertEqual(human_time(1e40), "over a million years")
+        self.assertEqual(human_time(0.0), "instantly")
+        self.assertEqual(human_time(90, "es"), "1.50 minutos")
 
     def test_caesar_round_trip(self):
         encrypted = cybershield.caesar_encrypt("Attack ABC xyz", 7)
@@ -33,13 +72,10 @@ class CyberShieldTests(unittest.TestCase):
             cybershield.xor_encrypt("data", "")
 
     def test_large_password_estimate_does_not_overflow(self):
-        estimate = cybershield.estimate_bruteforce_time(
-            "Aa1!" * 300,
-            return_seconds_for="Supercomputer (~1T/sec)",
-        )
-        self.assertTrue(estimate is None or estimate >= 0)
-        text = cybershield.estimate_bruteforce_time("Aa1!" * 300)
-        self.assertIn("effectively beyond practical estimates", text)
+        estimate = estimate_bruteforce("Aa1!" * 300)
+        self.assertTrue(all(value >= 0 for value in estimate.values()))
+        self.assertEqual(human_time(estimate["Supercomputer (~1T/sec)"]), "over a million years")
+        self.assertIn("tip_repeat", analyze_password("Aa1!" * 300).tips)  # a repeated block, not strength
 
     @unittest.skipUnless(cybershield.CRYPTO_AVAILABLE, "cryptography is not installed")
     def test_aes128_gcm_round_trip(self):

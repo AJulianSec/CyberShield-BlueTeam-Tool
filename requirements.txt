@@ -1,2 +1,3 @@
 ttkbootstrap>=1.10,<2
 cryptography>=43,<47
+zxcvbn>=4.5,<5

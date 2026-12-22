@@ -5,8 +5,11 @@ from __future__ import annotations
 import base64
 import math
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+from zxcvbn import zxcvbn
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
@@ -40,59 +43,112 @@ def has_symbol(value: str) -> bool:
     return any(not character.isalnum() for character in value)
 
 
-def complexity_score(password: str) -> int:
-    variety = sum((
-        has_lower(password),
-        has_upper(password),
-        has_symbol(password),
-        any(character.isdigit() for character in password),
-    ))
-    score = min(20, len(password) * 5) + variety * 20
-    return max(0, min(100, score))
+# Words an attacker tries first in Spanish/Catalan wordlists. zxcvbn ships English
+# dictionaries only, so "Verano2024" would otherwise look strong.
+COMMON_WORDS = (
+    "hola", "adios", "amor", "teamo", "tequiero", "contrasena", "contraseña", "clave", "secreto",
+    "verano", "invierno", "primavera", "otono", "otoño", "enero", "febrero", "marzo", "abril", "mayo",
+    "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre", "lunes", "martes",
+    "miercoles", "jueves", "viernes", "sabado", "domingo", "barcelona", "madrid", "valencia", "sevilla",
+    "bilbao", "zaragoza", "malaga", "espana", "españa", "catalunya", "cataluna", "futbol", "barca",
+    "realmadrid", "atleti", "betis", "perro", "gato", "casa", "familia", "mama", "papa", "hermano",
+    "princesa", "dragon", "sol", "luna", "estrella", "cielo", "playa", "fiesta", "feliz", "bonita",
+    "guapo", "guapa", "chocolate", "cerveza", "dinero", "trabajo", "empresa", "admin", "usuario",
+    "bienvenido", "estiu", "hivern", "tardor", "gener", "febrer", "abril", "maig", "juny", "juliol",
+    "setembre", "octubre", "novembre", "desembre", "contrasenya", "clau", "gos", "gat", "adeu",
+)
+
+STRENGTH_KEYS = ("strength_0", "strength_1", "strength_2", "strength_3", "strength_4")
+_MAX_ANALYSED_LENGTH = 72  # zxcvbn refuses longer input (bcrypt has the same limit); the rest is ignored
 
 
-def password_suggestions(password: str) -> list[str]:
-    suggestions = []
+@dataclass(frozen=True)
+class PasswordReport:
+    """What an attacker would face. ``score`` is 0 (trivial) to 4 (strong)."""
+
+    score: int
+    guesses: float
+    bruteforce: dict[str, float]  # seconds per attacker profile, trying every combination
+    realistic: dict[str, float]   # seconds per profile with wordlists and patterns first
+    tips: tuple[str, ...]         # i18n keys, most useful first
+
+
+def analyze_password(password: str, user_inputs: tuple[str, ...] = ()) -> PasswordReport:
+    """Rate a password the way a real attacker would crack it, not only by length.
+
+    Brute force alone says "Verano2024" needs years; a dictionary + year rule
+    finds it in seconds. Both numbers are returned so the difference is visible.
+    """
+    bruteforce = estimate_bruteforce(password)
+    if not password:
+        return PasswordReport(0, 0.0, bruteforce, dict.fromkeys(ATTACKER_PROFILES, 0.0), ("tip_length",))
+
+    result = zxcvbn(password[:_MAX_ANALYSED_LENGTH], user_inputs=[*COMMON_WORDS, *user_inputs])
+    guesses = float(result["guesses"])
+    realistic = {
+        label: min(guesses / rate, bruteforce[label]) for label, rate in ATTACKER_PROFILES.items()
+    }
+
+    tips: list[str] = []
+    def add(key: str) -> None:
+        if key not in tips:
+            tips.append(key)
+
+    for match in result["sequence"]:
+        pattern = match.get("pattern")
+        if pattern == "dictionary":
+            if match.get("l33t"):
+                add("tip_leet")
+            add("tip_common" if match.get("dictionary_name") == "passwords" else "tip_dictionary")
+        elif pattern in ("date",) or (pattern == "regex" and match.get("regex_name") == "recent_year"):
+            add("tip_year")
+        elif pattern == "sequence":
+            add("tip_sequence")
+        elif pattern == "repeat":
+            add("tip_repeat")
+        elif pattern == "spatial":
+            add("tip_keyboard")
     if len(password) < 12:
-        suggestions.append("Increase length (minimum 12 characters).")
-    if not has_lower(password):
-        suggestions.append("Add lowercase letters.")
-    if not has_upper(password):
-        suggestions.append("Add uppercase letters.")
-    if not any(character.isdigit() for character in password):
-        suggestions.append("Add numbers.")
-    if not has_symbol(password):
-        suggestions.append("Add special symbols (!,@,#, etc.).")
-    if not suggestions:
-        suggestions.append("Strong password — good job. Consider using a password manager.")
-    return suggestions
+        add("tip_length")
+    score = int(result["score"])
+    if score >= 4:
+        tips = ["tip_strong"]  # nothing left to fix: do not nag about harmless words in a passphrase
+    elif score < 3:
+        add("tip_passphrase")
+    if not tips:
+        add("tip_strong")
+    return PasswordReport(score, guesses, bruteforce, realistic, tuple(tips))
 
 
-def human_time(seconds: float) -> str:
-    if math.isinf(seconds):
-        return "effectively beyond practical estimates"
+def complexity_score(password: str) -> int:
+    """0-100 value for a progress bar, derived from the realistic rating."""
+    return 0 if not password else (analyze_password(password).score + 1) * 20
+
+
+_UNITS = {
+    "en": ("instantly", "ms", "seconds", "minutes", "hours", "days", "years", "over a million years", "N/A"),
+    "es": ("al instante", "ms", "segundos", "minutos", "horas", "días", "años", "más de un millón de años", "N/D"),
+}
+
+
+def human_time(seconds: float, language: str = "en") -> str:
+    """Readable duration; anything past a million years is just "over a million years"."""
+    instantly, ms, sec, mins, hours, days, years, huge, na = _UNITS.get(language, _UNITS["en"])
     if math.isnan(seconds) or seconds < 0:
-        return "N/A"
-    if seconds < 1:
-        return f"{seconds * 1000:.2f} ms"
-    if seconds < 60:
-        return f"{seconds:.2f} seconds"
-    minutes = seconds / 60
-    if minutes < 60:
-        return f"{minutes:.2f} minutes"
-    hours = minutes / 60
-    if hours < 24:
-        return f"{hours:.2f} hours"
-    days = hours / 24
-    if days < 365:
-        return f"{days:.2f} days"
-    years = days / 365
-    if years < 1000:
-        return f"{years:.2f} years"
-    return f"{years / 1000:.2f} millennia"
+        return na
+    if math.isinf(seconds) or seconds >= 3600 * 24 * 365 * 1e6:
+        return huge
+    if seconds < 0.001:
+        return instantly
+    for limit, divisor, unit in ((1, 0.001, ms), (60, 1, sec), (3600, 60, mins), (86400, 3600, hours),
+                                 (86400 * 365, 86400, days)):
+        if seconds < limit:
+            return f"{seconds / divisor:.2f} {unit}" if unit != ms else f"{seconds / divisor:.0f} {ms}"
+    return f"{seconds / (86400 * 365):,.0f} {years}".replace(",", "." if language == "es" else ",")
 
 
 def estimate_bruteforce(password: str) -> dict[str, float]:
+    """Seconds to try every combination of the character classes used (theoretical upper bound)."""
     charset_size = (
         (26 if has_lower(password) else 0)
         + (26 if has_upper(password) else 0)

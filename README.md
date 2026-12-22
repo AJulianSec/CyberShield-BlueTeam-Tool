@@ -12,9 +12,10 @@ CyberShield Encryptor is designed for learning, ethical cybersecurity research, 
 
 CyberShield Encryptor is a Python tool with a **graphical interface and a command-line interface** that share the same core. It is built for cybersecurity students and defensive practice. It lets you:
 
-- Evaluate **password strength** with interactive feedback.
-- Generate **security suggestions** for stronger passwords.
-- Estimate **brute-force cracking times** for different attacker profiles:
+- Rate **password strength the way an attacker cracks it**: wordlists, leaked passwords, years, keyboard patterns and leetspeak first, not only length.
+- Show **two estimates side by side**, realistic attack vs. pure brute force, so you can see why `Verano2024` looks safe and is not.
+- Generate **specific suggestions** (in English and Spanish) for what makes a password weak.
+- Estimate cracking times for different attacker profiles:
   - Home PC (~1M/sec)
   - High-end GPU (~1B/sec)
   - Supercomputer (~1T/sec)
@@ -30,10 +31,16 @@ The GUI is built with **ttkbootstrap** for a modern, resizable interface with vi
 ## Features
 
 - **Password Strength Analyzer**
-  - Checks for length, lowercase, uppercase, numbers, and symbols.
-  - Provides recommendations for improvement.
-  - Displays a strength meter with visual color coding.
-  - Estimates brute-force attack time for multiple attacker profiles.
+  - Uses [zxcvbn](https://github.com/dwolfhub/zxcvbn-python) (the estimator created at Dropbox) plus a list of common Spanish and Catalan words, which zxcvbn's English dictionaries do not include.
+  - Detects dictionary words, leaked passwords, years and dates, sequences, repeats, keyboard patterns and leetspeak (`P@ssw0rd`).
+  - Rates from 0 (very weak) to 4 (strong) with a colour-coded meter and one tip per weakness found.
+  - Shows the realistic cracking time next to the pure brute-force time for each attacker profile.
+
+  | Password | Realistic attack (GPU) | Pure brute force (GPU) | Rating |
+  |---|---|---|---|
+  | `Verano2024` | instantly | 27 years | Weak |
+  | `P@ssw0rd` | instantly | 70 days | Very weak |
+  | `tR7#kq!2vLp9xZ` | 1.2 days | over a million years | Strong |
 
 - **Text Encryption & Decryption**
   - AES-128 and AES-256 (GCM). Caesar and XOR are included as teaching examples only.
@@ -75,60 +82,22 @@ python cybershield_encryptor.py
 ## Testing
 
 ```bash
-python -m unittest test_cybershield_encryptor.py
+python -m unittest discover -p "test_*.py"
 ```
 
-## Source Integrity (SHA-256)
+The tests include regressions for the old brute-force-only rating (for example, `Verano2024` must not be rated strong).
 
-The following SHA-256 hashes allow users to verify that the Python source files have not been modified after publication.
+## Verifying the Source
 
-| File | SHA-256 |
-|---|---|
-| `cybershield_cli.py` | `FF1A13004FA0F723ACEF5C9FD463F5B8D2E3B71DD95DEE62E662AA11C544203B` |
-| `cybershield_core.py` | `874246F06EAF50034C2594B9CF1DAFA50C39F1E3969818F0CCBCF75BEBDE906A` |
-| `cybershield_encryptor.py` | `B423FBFCE7CC3654932109E8075EE900457DFB2B334525F1095B45133B7B9D39` |
-| `cybershield_i18n.py` | `7CEC24E4FEC03E0F4AC02ED4F87ACF8E2EC68E14967E6E572B333AB7167C7E92` |
-| `test_cybershield_encryptor.py` | `8F9401C075F15366303315BA8F251694B5BE4E986B669DF5929DF2E2AE463FB6` |
-
-Verify a file on Windows PowerShell:
-
-```powershell
-Get-FileHash .\cybershield_core.py -Algorithm SHA256
-```
-
-Verify all Python files:
-
-```powershell
-Get-ChildItem -Filter *.py | Get-FileHash -Algorithm SHA256
-```
-
-## Language Selection
-
-English is the default application and CLI language. Spanish is available in the graphical interface through the **Language** selector and in the CLI with `--language es`.
-
-```bash
-cybershield-cli --language es password
-python cybershield_encryptor.py
-```
-
-## Command-Line Interface
-
-```bash
-cybershield-cli password
-cybershield-cli text encrypt --value "Authorized audit text"
-cybershield-cli text decrypt
-cybershield-cli file encrypt report.pdf report.pdf.cyber
-cybershield-cli file decrypt report.pdf.cyber report.pdf
-```
-
-File operations use a 512 MiB safe limit and never overwrite an existing destination unless `--force` is supplied.
+Each commit is identified by its Git hash, and GitHub Actions runs the test suite on every push. A table of file hashes inside this README would not prove integrity: anyone able to change the code could change the table too, and it goes stale with every commit. To verify a download, compare it against a tagged release on GitHub, or check the commit hash with `git log`.
 
 ## Project Structure
 
 ```text
 cybershield_core.py       Shared cryptographic and password-analysis implementation
 cybershield_cli.py        Non-interactive command-line interface
-cybershield_encryptor.py  Tkinter/ttkbootstrap graphical interface
+cybershield_encryptor.py  Tkinter/ttkbootstrap graphical interface (uses the core, no duplicated logic)
+cybershield_i18n.py       English and Spanish texts
 test_cybershield_encryptor.py
 pyproject.toml
 requirements.txt
@@ -139,4 +108,4 @@ requirements.txt
 - AES-128 and AES-256 use AES-GCM, PBKDF2-HMAC-SHA256 with 600,000 iterations, random salt and random nonce.
 - GCM authentication rejects wrong keys and modified ciphertext.
 - Caesar and XOR are educational transformations, not secure encryption.
-- Brute-force estimates are approximations and do not model real attack constraints.
+- Cracking times are estimates. Real attacks also depend on how the password is stored: a site using bcrypt or Argon2 slows an attacker by orders of magnitude compared with a fast unsalted hash.

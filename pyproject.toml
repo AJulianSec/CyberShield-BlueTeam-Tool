@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cybershield-encryptor"
-version = "1.1.0"
+version = "1.2.0"
 description = "Educational password analysis and text encryption GUI"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "ttkbootstrap>=1.10,<2",
   "cryptography>=43,<47",
+  "zxcvbn>=4.5,<5",
 ]
 
 [project.gui-scripts]
