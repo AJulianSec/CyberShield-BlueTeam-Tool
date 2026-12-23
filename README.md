@@ -3,8 +3,27 @@
 
 # CyberShield Encryptor
 
+[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+
 **Educational, ethical and authorized use only.**  
 CyberShield Encryptor is designed for learning, ethical cybersecurity research, and authorized defensive auditing. **Do NOT use this software for illegal or harmful activities.**
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Installation](#installation)
+- [Testing](#testing)
+- [Verifying the Source](#verifying-the-source)
+- [Language Selection](#language-selection)
+- [Command-Line Interface](#command-line-interface)
+- [Project Structure](#project-structure)
+- [Cryptography Notes](#cryptography-notes)
+- [Limitations](#limitations)
+- [Security Policy](#security-policy)
+- [License](#license)
 
 ---
 
@@ -78,6 +97,8 @@ Get-FileHash .\CyberShield.exe -Algorithm SHA256   # must match the line in SHA2
 
 ### From source
 
+Requires Python 3.11 or newer.
+
 #### 1. Clone the Repository
 ```bash
 git clone https://github.com/AJulianSec/CyberShield-BlueTeam-Tool.git
@@ -87,15 +108,19 @@ cd CyberShield-BlueTeam-Tool
 #### 2. Create an Environment and Install Dependencies
 ```bash
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # Linux / macOS
 python -m pip install -U pip
 python -m pip install -r requirements.txt
 ```
 
 #### 3. Run the Application
 ```bash
-python cybershield_encryptor.py
+python cybershield_encryptor.py            # window
+python cybershield_cli.py password         # command line
 ```
+
+The `cybershield-cli` command used below exists after `python -m pip install .`, or with the `cybershield-cli.exe` of a release. Without installing, write `python cybershield_cli.py` in its place.
 
 ## Testing
 
@@ -156,3 +181,22 @@ requirements.txt
 - Format v2 (`CS2` for text, `CSF2` for files) also authenticates the whole header (format, key size, salt and nonce) as GCM associated data, so changing any header byte is detected. Files and text made by older versions (v1) can still be decrypted.
 - Caesar and XOR are educational transformations, not secure encryption.
 - Cracking times are estimates. Real attacks also depend on how the password is stored: a site using bcrypt or Argon2 slows an attacker by orders of magnitude compared with a fast unsalted hash.
+
+## Limitations
+
+- It is a learning tool, not a password manager or a replacement for audited encryption software.
+- There is no key recovery: if you forget the password of an encrypted file, the content is lost.
+- The strength estimate knows English, plus common Spanish and Catalan words. A weak password in another language can be rated too high.
+- The leaked-password check needs Internet access. "Not found" means it is not in that database, not that the password is safe.
+
+## Security Policy
+
+To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+CyberShield uses its [own license](LICENSE). It is **source-available, not open source**: you can use it and share it for free for educational, ethical and professional purposes, but not sell it or build commercial derivatives. The license file is the text that applies.
+
+## Author
+
+Developed by **Adrià Julián** as an educational cybersecurity project.
