@@ -3,7 +3,7 @@
 
 # CyberShield Encryptor
 
-[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white) ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Educational, ethical and authorized use only.**  
 CyberShield Encryptor is designed for learning, ethical cybersecurity research, and authorized defensive auditing. **Do NOT use this software for illegal or harmful activities.**
@@ -195,7 +195,7 @@ To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-CyberShield uses its [own license](LICENSE). It is **source-available, not open source**: you can use it and share it for free for educational, ethical and professional purposes, but not sell it or build commercial derivatives. The license file is the text that applies.
+[MIT](LICENSE). The license covers the code; using it against systems or data without permission is still not allowed by law.
 
 ## Author
 
