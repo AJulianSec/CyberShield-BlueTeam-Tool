@@ -3,6 +3,8 @@
 
 # CyberShield Encryptor
 
+🌐 **English** · [Español](README.es.md)
+
 [![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white) ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **Educational, ethical and authorized use only.**  
