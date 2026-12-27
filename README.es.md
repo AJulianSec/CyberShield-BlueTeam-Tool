@@ -5,7 +5,7 @@
 
 🌐 [English](README.md) · **Español**
 
-[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white) ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)
+[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white) ![Licencia MIT](https://img.shields.io/badge/licencia-PolyForm%20Strict-blue)
 
 **Solo para uso educativo, ético y autorizado.**  
 CyberShield Encryptor está pensado para aprender, para la investigación ética en ciberseguridad y para auditorías defensivas autorizadas. **NO uses este software para actividades ilegales o dañinas.**
@@ -25,6 +25,7 @@ CyberShield Encryptor está pensado para aprender, para la investigación ética
 - [Notas de criptografía](#notas-de-criptografía)
 - [Limitaciones](#limitaciones)
 - [Política de seguridad](#política-de-seguridad)
+- [Uso responsable](#uso-responsable)
 - [Licencia](#licencia)
 
 ---
@@ -195,9 +196,17 @@ requirements.txt
 
 Para informar de una vulnerabilidad en privado, consulta [SECURITY.md](SECURITY.md).
 
+## Uso responsable
+
+Úsala para aprender y para proteger tus datos, o datos que tengas permiso para tratar. No la uses para bloquear archivos ajenos, ocultar actividades ilegales ni atacar cuentas.
+
+No es aceptable usar este proyecto para actividades ilegales o dañinas. El permiso para usar el código no es permiso para acceder a sistemas ajenos. Eres responsable del uso que hagas.
+
 ## Licencia
 
-[MIT](LICENSE). La licencia cubre el código; usarlo contra sistemas o datos sin permiso sigue estando prohibido por la ley.
+[PolyForm Strict 1.0.0](LICENSE) ([página oficial](https://polyformproject.org/licenses/strict/1.0.0)). Gratis para uso no comercial. No puedes venderlo, redistribuirlo, modificarlo ni crear obras nuevas a partir de él. El código es público para leerlo y aprender, pero esta no es una licencia de código abierto.
+
+Las versiones publicadas antes del 28 de diciembre de 2026 salieron con la licencia MIT y la conservan. Las dependencias de terceros mantienen sus propias licencias.
 
 ## Autor
 
