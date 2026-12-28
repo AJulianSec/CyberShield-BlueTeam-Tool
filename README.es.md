@@ -5,7 +5,7 @@
 
 🌐 [English](README.md) · **Español**
 
-[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white) ![Licencia MIT](https://img.shields.io/badge/licencia-PolyForm%20Strict-blue)
+[![Tests](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/tests.yml) [![CodeQL](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/AJulianSec/CyberShield-BlueTeam-Tool/actions/workflows/codeql.yml) ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white) ![Licencia PolyForm Strict](https://img.shields.io/badge/licencia-PolyForm%20Strict-blue)
 
 **Solo para uso educativo, ético y autorizado.**  
 CyberShield Encryptor está pensado para aprender, para la investigación ética en ciberseguridad y para auditorías defensivas autorizadas. **NO uses este software para actividades ilegales o dañinas.**
